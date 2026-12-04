@@ -1,0 +1,51 @@
+[package]
+name = "tibro"
+description = "Orbit determination on top of doppio: fit a spacecraft trajectory to measured Doppler and VLBI, and see in a simulation what near-field VLBI adds"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT"
+authors = ["Dmitry Duev"]
+repository = "https://github.com/dmitryduev/tibro"
+readme = "README.md"
+keywords = ["orbit-determination", "vlbi", "doppler", "astrodynamics", "spacecraft"]
+categories = ["science", "aerospace", "command-line-utilities"]
+# doppio is not on crates.io (it is a git dependency), so neither is this
+publish = false
+
+[dependencies]
+# pinned to a commit of the public repository; doppio itself is untouched
+doppio-core = { git = "https://github.com/dmitryduev/doppio", rev = "c5abcd5fc60eaadeb0deb7978781b1c65bd15e4e" }
+doppio-data = { git = "https://github.com/dmitryduev/doppio", rev = "c5abcd5fc60eaadeb0deb7978781b1c65bd15e4e" }
+doppio-earth = { git = "https://github.com/dmitryduev/doppio", rev = "c5abcd5fc60eaadeb0deb7978781b1c65bd15e4e" }
+doppio-ephem = { git = "https://github.com/dmitryduev/doppio", rev = "c5abcd5fc60eaadeb0deb7978781b1c65bd15e4e" }
+doppio-model = { git = "https://github.com/dmitryduev/doppio", rev = "c5abcd5fc60eaadeb0deb7978781b1c65bd15e4e" }
+doppio-station = { git = "https://github.com/dmitryduev/doppio", rev = "c5abcd5fc60eaadeb0deb7978781b1c65bd15e4e" }
+# the pipeline crate (media, EOP, the readers of tracking data; brings arrow and parquet): `tibro fit` and `tibro mex`
+doppio = { git = "https://github.com/dmitryduev/doppio", rev = "c5abcd5fc60eaadeb0deb7978781b1c65bd15e4e" }
+
+anyhow = "1"
+clap = { version = "4.6", features = ["derive"] }
+# use-dev-tty: the keys come from the terminal itself when a solution arrives on standard input (`play -`)
+crossterm = { version = "0.29", features = ["use-dev-tty"] }
+ratatui = "0.30.2"
+rayon = "1.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }  # the referee must read back the same f64
+
+[dev-dependencies]
+insta = "1.49"
+
+[lints.rustdoc]
+# unit brackets such as [m], [rad] in doc comments are not links
+broken_intra_doc_links = "allow"
+
+# one profile for everything but `--release`: optimised enough that tests on real kernels stay fast,
+# and line tables only so that `target/` stays small
+[profile.dev]
+opt-level = 2
+debug = "line-tables-only"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # pinned to the crate's rust-version: a newer clippy brings new lints and fails -D warnings
+      - run: rustup toolchain install 1.92 --profile minimal --component rustfmt,clippy && rustup default 1.92
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      # the tests that need kernels or tracking data (the regression test of `sim`, two of the three
+      # of `fit`) return at once without them and count as passed (their SKIP lines show with
+      # `cargo test -- --nocapture`)
+      - run: cargo test

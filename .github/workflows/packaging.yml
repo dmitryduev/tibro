@@ -1,0 +1,37 @@
+name: packaging
+
+# Keeps the release path alive between releases: when a push or a pull request touches what the wheel
+# is made from, build one (dev profile, this runner only), install it and run it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - pyproject.toml
+      - python/**
+      - tools/**
+      - .github/**
+  pull_request:
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - pyproject.toml
+      - python/**
+      - tools/**
+      - .github/**
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/wheel
+        with:
+          profile: dev

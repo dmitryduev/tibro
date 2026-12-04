@@ -1,0 +1,115 @@
+name: release
+
+# A tag v<version of Cargo.toml> builds the four wheels, installs and checks each, and publishes them
+# to PyPI through the environment `pypi`, which must have the owner as required reviewer: the upload
+# waits for that approval. A manual run builds and checks the same and publishes nothing; with the
+# input `testpypi` it uploads to TestPyPI through the environment `testpypi`. Publishing is by
+# Trusted Publishing: no token is stored anywhere. The manual is docs/RELEASING.md.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      testpypi:
+        description: upload the wheels to TestPyPI
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: the tag is the version of Cargo.toml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - if: github.event_name == 'push'
+        run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" = "$GITHUB_REF_NAME"
+
+  wheels-linux:
+    name: wheel ${{ matrix.target }}
+    needs: version
+    runs-on: ${{ matrix.runner }}
+    # the program is built against the glibc of this image and needs 2.28 or later
+    container: quay.io/pypa/manylinux_2_28_${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-gnu, arch: x86_64, runner: ubuntu-latest }
+          - { target: aarch64-unknown-linux-gnu, arch: aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/wheel
+        with:
+          maturin-args: --compatibility manylinux_2_28
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pypi-wheel-${{ matrix.target }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  wheels-macos:
+    name: wheel ${{ matrix.target }}
+    needs: version
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, runner: macos-15 }
+          - { target: x86_64-apple-darwin, runner: macos-15-intel }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/wheel
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pypi-wheel-${{ matrix.target }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  # No sdist: doppio is a git dependency, so a build from source needs GitHub as well as crates.io
+  # (docs/RELEASING.md). No Windows wheel: neither tibro nor doppio has been built there.
+
+  # Trusted Publishing: PyPI accepts the upload because of who runs this job (repository, workflow file
+  # and environment, by OIDC).
+  pypi:
+    if: github.event_name == 'push'
+    needs: [wheels-linux, wheels-macos]
+    runs-on: ubuntu-latest
+    environment:               # with its required reviewer the release waits here for the owner
+      name: pypi
+      url: https://pypi.org/project/tibro/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pypi-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  testpypi:
+    if: github.event_name == 'workflow_dispatch' && inputs.testpypi
+    needs: [wheels-linux, wheels-macos]
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/tibro/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pypi-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true   # TestPyPI keeps a version for ever: a second rehearsal of it uploads nothing

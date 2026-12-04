@@ -1,0 +1,33 @@
+name: wheel
+description: >
+  Builds the wheel (the program tibro and the Python module over it), installs it into a fresh
+  environment and checks it (tools/smoke_wheel.sh). Leaves dist/*.whl. Needs a checkout.
+inputs:
+  profile:
+    description: cargo profile of the build
+    default: release
+  maturin-args:
+    description: further arguments of `maturin build`
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v10.4.0
+    - name: Rust 1.92, Python 3.12, maturin
+      shell: sh
+      run: |
+        command -v rustup > /dev/null || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+        export PATH="$HOME/.cargo/bin:$PATH"
+        # the crate's rust-version, as in ci.yml
+        rustup toolchain install 1.92 --profile minimal
+        rustup default 1.92
+        uv python install 3.12
+        uv tool install "maturin>=1.9,<2"
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        uv tool dir --bin >> "$GITHUB_PATH"
+    - name: Build the wheel
+      shell: sh
+      run: maturin build --profile ${{ inputs.profile }} --locked -o dist ${{ inputs.maturin-args }}
+    - name: Install it into a fresh environment and run it
+      shell: sh
+      run: PYTHON="$(uv python find 3.12)" tools/smoke_wheel.sh dist/*.whl

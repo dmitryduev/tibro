@@ -1,0 +1,218 @@
+WHAT IT DOES
+
+  Fits a spacecraft trajectory to measured tracking data: the state at an epoch, a scale of the
+  solar radiation pressure, and one constant offset per input of Doppler and of sky offsets. It
+  takes
+    Doppler       two- and three-way: DSN Orbit Data Files, PRIDE frequency detections, or rows
+                  in the job. Computed by doppio's pipeline: light time, relativity, troposphere,
+                  ionosphere, Earth orientation, station motion.
+    delays        near-field VLBI delays of a baseline, rows in the job. Computed in vacuum.
+    sky offsets   the position on the sky measured against a reference orbit, which is what
+                  phase-referenced VLBI imaging delivers, rows in the job. Geometry.
+  The a priori orbit comes from a kernel or a table, the planets from DE440s. doppio fetches what
+  it needs into its data store (~/.doppio, or $DOPPIO_DATA); DOPPIO_OFFLINE=1 forbids that.
+
+  tibro reduces no VLBI data: a delay or a sky offset is a number something else measured, and no
+  file format exists for either, which is why the job carries them.
+
+  `tibro fit JOB --check` only reads the job and says whether it is one. `-o -` writes the solution
+  to standard output and what is printed otherwise to standard error. From Python the same job is
+  an object, `tibro.Job`, and `tibro.fit(job)` returns a `tibro.Solution`.
+
+THE JOB
+
+  One JSON object. Paths are relative to the job file (to the current directory when the job
+  comes from standard input). Times are ISO 8601 without a zone, like 2013-12-29T03:36:00.
+  Station names are those of doppio's catalogue (DSS63, CEBREROS, HART15M, ...) or of an override.
+  TDB runs ahead of UTC by 32.184 s and the leap seconds: 67.184 s in 2013, 69.184 s since 2017.
+
+  spacecraft    Name of the spacecraft, as given in "doppio" below.
+  doppio        doppio's own configuration, as JSON. The a priori orbit goes here:
+                  {"spacecraft": [{"name": "mex", "id": -41, "kernels": ["orbit.bsp"]}]}
+                with one orbit source out of
+                  "kernels"   SPK files (absolute, or relative to doppio's data store), and
+                              "id", the NAIF id of the spacecraft in them
+                  "mission"   "mex", "vex", "juice", "mpo", "tgo" or "rosetta": the orbit kernels
+                              of the ESA SPICE Service for the days of the job, fetched; no id
+                  "horizons"  a JPL Horizons vector table (CSV, TDB, ICRF, geometric); no id
+                  "oem"       a CCSDS orbit ephemeris message (KVN); no id
+                Station coordinates other than the catalogue's:
+                  "stations": {"override": [{"name": "DSS63", "position": [x, y, z],
+                               "velocity": [vx, vy, vz], "epoch": "2013-12-29"}]}
+                (ITRS, m and m/s; velocity defaults to zero, epoch to 2000-01-01.) Every other
+                key of a doppio configuration is accepted, except "data"; what is left out is
+                doppio's default.
+                Default: {} (then no spacecraft is known: give one).
+  epoch_tdb     Epoch of the estimated state, TDB. Not later than the moment the first fitted
+                signal left the spacecraft: its reception, in TDB, less the light time down.
+  arc_s         Length of the propagated arc from the epoch [s]. It must reach the last fitted
+                reception, in TDB. (An epoch too late or an arc too short is an error that says
+                by how much.)
+  dynamics      "mars20": about Mars; its gravity field to degree 20 (MRO120F), Phobos, Deimos,
+                the Sun and the planets as point masses, radiation pressure on a sphere.
+                "cruise": about the solar-system barycentre; the Sun, the planets and the Moon as
+                point masses, the Earth's J2, the same radiation pressure.
+                Neither has drag, manoeuvres or relativity.
+  cr_am_m2_kg   C_r A/m of the radiation pressure [m2/kg]. The fit estimates a scale on it.
+  prior_sigma   A priori 1-sigma of what is estimated:
+                  {"srp_scale": ..., "position_m": ..., "velocity_m_s": ..., "offset_hz": ...}
+                the scale of the radiation pressure (it starts at 1), the position and the
+                velocity at the epoch, per axis [m, m/s], and the frequency offset of each Doppler
+                input [Hz] (needed if there is Doppler). The a priori state itself is the orbit
+                of "doppio" at the epoch.
+  uplink        Needed if there is Doppler: the station that transmitted, and its frequency.
+                  "station"          its name
+                  "turnaround"       [880, 749], the ratio of the transponder. Default: that, X/X.
+                and one of
+                  "odf"              a DSN Orbit Data File, with
+                  "dsn_station"      the number of the ramp group to take from it, like 63
+                  "table"            a ramp table: one segment per line, "#" for comments,
+                                       2013-12-29 03:25:03  2013-12-29 07:03:36  7.166485744e9  0.0  DSS63
+                                     start and stop (date, time; station UTC), frequency at the
+                                     start [Hz], rate [Hz/s], station (the rows of "station"
+                                     are used)
+                  "constant_hz"      an unramped carrier [Hz]
+                and, if the frequency history covers times at which the station did not transmit
+                (the ramp group of an orbit data file does, and so does a table made from one),
+                  "coherent_tx_utc"  [from, to]: rows transmitted outside are left out.
+                                     Default: the whole frequency history.
+  doppler       A list of Doppler inputs. Each has
+                  "station"      the station that received. The uplink station: two-way.
+                                 Any other: three-way.
+                  "sigma_hz"     the noise each row is weighted with [Hz]: the scatter you expect
+                                 of one row about a good orbit. The verdict measures against it.
+                its rows in a file,
+                  "format"       "odf": the count means of a DSN Orbit Data File.
+                                 "fdets": PRIDE frequency detections (Fdets.*.txt), instantaneous.
+                  "file"         the file
+                  "dsn_station"  the station's DSN number, like 63 (odf only, and required there)
+                or in the job,
+                  "utc"          reception times, station UTC, at mid-count
+                  "hz"           the received sky frequencies [Hz], as many
+                  "count_s"      the count of every row [s]. Default: none, instantaneous values.
+                and optionally
+                  "fit_utc"      [from, to): reception times of the rows to fit. Default: all.
+                  "clip_utc"     [from, to): the rows the clip (below) takes its statistics
+                                 from. Default: fit_utc.
+                  "clip_hz"      the half-width of that clip [Hz]. Default: 0.5.
+  delays        A list of inputs of near-field VLBI delays, one baseline each:
+                  "stations"     the two stations, [first, second]
+                  "utc"          the times at which the wavefront reaches the first
+                  "delay_s"      arrival at the second minus arrival at the first [s], as many,
+                                 in vacuum: media and clocks taken out by whoever measured them
+                  "sigma_s"      the noise each delay is weighted with [s]
+                  "fit_utc"      [from, to): the rows to fit. Default: all.
+  sky_offsets   A list of inputs of sky offsets, one component each:
+                  "component"    "ra_cosdec" (along increasing right ascension) or "dec"
+                  "utc"          the times of the observations
+                  "mas"          measured minus reference [mas], as many
+                  "sigma_mas"    the noise each offset is weighted with [mas]
+                  "offset_sigma_mas"   a priori 1-sigma of one constant offset of this input
+                                 [mas], which is estimated: what all its points have in common
+                                 (the planet's ephemeris, the calibrator's position). A tiny
+                                 number, like 1e-6: no constant.
+                  "reference"    the orbit the offsets are measured from, a spacecraft of
+                                 "doppio". Default: the job's own a priori orbit.
+                  "fit_utc"      [from, to): the rows to fit. Default: all.
+  span_utc      [from, to]. The UTC span doppio loads Earth orientation and media for.
+                Default: from the first to the last row read.
+  map_s         Where the formal ellipse on the sky is taken [s from the epoch].
+                Default: arc_s, the end of the arc.
+  limit         The limit of the verdict (below). Default: 1.5.
+  name          A name for the solution. Default: that of the job file, else "fit".
+
+  At least one input. An unknown key is an error. A job to start from, six minutes of Mars
+  Express at Hartebeesthoek:
+
+    {"spacecraft": "mex",
+     "doppio": {"spacecraft": [{"name": "mex", "mission": "mex"}]},
+     "epoch_tdb": "2013-12-29T06:50:00", "arc_s": 1320,
+     "dynamics": "mars20", "cr_am_m2_kg": 0.035,
+     "prior_sigma": {"offset_hz": 0.005, "srp_scale": 0.3, "position_m": 2000, "velocity_m_s": 0.2},
+     "uplink": {"station": "DSS63", "table": "ramp-dss63.txt",
+                "coherent_tx_utc": ["2013-12-29T03:25:03", "2013-12-29T07:01:50"]},
+     "doppler": [{"format": "fdets", "file": "Fdets.mex2013.12.28.Ht.flyby.r2i.txt",
+                  "station": "HART15M", "sigma_hz": 0.005,
+                  "fit_utc": ["2013-12-29T07:00:00", "2013-12-29T07:10:00"]}]}
+
+WHICH ROWS ARE FITTED
+
+  Of each Doppler input: the valid rows of its station inside clip_utc (odf: two-way records at
+  the uplink station, three-way records elsewhere); of those, the ones transmitted inside
+  coherent_tx_utc; of those, the ones the clip keeps. The clip compares each row with the a priori
+  orbit and drops it if that residual is more than clip_hz from the median of the input, or, where
+  the 2-minute bins hold eight rows or more, more than 5 robust sigma from the median of its bin.
+  So the a priori orbit must predict the Doppler to clip_hz (0.5 Hz is 9 mm/s of two-way range
+  rate at X band): give a larger number for a rougher one. What is left inside fit_utc is fitted.
+  Delays and sky offsets are not clipped: the rows inside fit_utc are fitted. An input with
+  nothing left is an error that names it.
+
+  The fit iterates until a step is shorter than a hundredth of the formal sigma in every
+  direction, or, below a tenth, until the steps stop shrinking: a frequency near 8.4 GHz is not
+  computed more finely than that. Twelve iterations without either is an error.
+
+THE VERDICT, AND THE EXIT CODE
+
+  A fit is judged by one number per input: the rms of its post-fit residuals over its sigma.
+  If that is above the limit for any input, the model has not explained the data. tibro then says
+  NOT A FIT, still writes the solution (with "pass": false) and ends with exit code 2: the
+  estimate and its sigmas mean nothing. Exit code 0: a fit. Exit code 1: an error, one line on
+  standard error, and nothing is written.
+
+  The verdict sees gross failures only. The sigmas of a fit are formal: they assume white noise
+  at the sigma you gave and a force model without error. "mars20" has been compared with a
+  precise orbit on one arc, 3.8 hours about the apocentre of Mars Express, and does not hold
+  through its pericentre 315 km up; "cruise" has been compared with trajectories the missions
+  publish, never with tracking data.
+
+WHAT IT PRINTS
+
+  Per input, the rows read (Doppler: valid, of its station, inside clip_utc), selected (after the
+  coherent arc and the clip) and fitted; observed minus computed before and after the fit; its
+  constant offset. With more than one Doppler input, the offset of each minus that of the first,
+  with its formal sigma. "Cr A/m" is the estimated scale times cr_am_m2_kg. The sky ellipse is the
+  formal 1-sigma ellipse of the position at map_s, seen from the geocentre: semi-major and
+  semi-minor axis, and the position angle of the major axis from north through east; then the a
+  priori sigma along that major axis, and what the data leave of it. "batch against the
+  sequential filter" is a check of the arithmetic, the same least squares solved two ways, in
+  units of the formal sigma. A sigma that equals its a priori sigma says the data did not
+  determine that parameter. A pass of 12,000 rows takes seconds to a minute on a laptop, on all
+  its cores.
+
+THE SOLUTION
+
+  A JSON file, which `tibro play` shows; by default out/<name>.json in the current directory. Its
+  top-level keys:
+    "verdict"    {"pass": true or false, "limit", "inputs": [per input: "kind" ("doppler", "delay"
+                 or "sky"), "name" (the station, the baseline as "A-B", or the component),
+                 "source" (the file, if there was one), "link", rows "read", "selected" and
+                 "fitted", "unit" ("mHz", "ps" or "mas") and in that unit "sigma", observed minus
+                 computed before and after the fit ("pre_mean", "pre_rms", "post_mean",
+                 "post_rms"), and "post_rms_over_sigma"]}
+    "solutions"  a list of one, with
+                 "params"     names with units: the offset of each Doppler input [mHz], then of
+                              each input of sky offsets [mas], in their order, the SRP scale,
+                              x, y, z [km] and vx, vy, vz [m/s] at the epoch, ICRF axes, relative
+                              to the centre of the dynamics
+                 "prior", "estimate", "sigma", "covariance"   in that order and those units;
+                              sigma and covariance are formal. "truth" is empty: nobody knows it
+                 "iterations", "batch_vs_sequential"
+                 "residuals"  per row: "t_hours" from the epoch, "kind" ("doppler" in mHz,
+                              "vlbi" for a delay in ps, "sky" in mas), "station" (or baseline, or
+                              component), "pre" and "post" (before and after the fit), "sigma"
+                 "stats"      per kind: "n", "pre_rms", "post_rms", "post_normalised" (rms of
+                              post over sigma) and "post_lag1", the lag-1 autocorrelation of the
+                              post-fit residuals (0 for white noise)
+                 "frames"     the sequential filter as the rows arrived (the first is the a
+                              priori alone): "t_hours", "event" (what arrived last), "n_doppler"
+                              and "n_vlbi" rows taken in, and at map_s the formal "ellipse" on
+                              the sky ("a_km", "b_km", "pa_deg"), "sigma_pos_km" and
+                              "sigma_vel_mm_s" along east, north and the line of sight, and
+                              "offset_km", the estimate minus the a priori along east and north
+                 "name", "label"   for the screen
+    "scenario"   what was fitted, for the screen: "name", "title", "target", "epoch" (TDB),
+                 "arc_hours", "map_hours", "range_au" and "declination_deg" at map_s, "stations",
+                 the a priori sigmas ("prior_pos_km", "prior_vel_m_s", "doppler_bias_mhz" for the
+                 Doppler offsets), "doppler_sigma_mhz" and "doppler_step_s" of the first Doppler
+                 input, "vlbi_sigma_ps" (the mean noise of the delays); "vlbi_point_mas" is zero
+    "schema", "tibro"   the version of this layout (1) and of the program

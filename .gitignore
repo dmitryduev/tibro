@@ -1,0 +1,12 @@
+/target
+/data
+/out
+/.venv
+__pycache__/
+*.pyc
+.DS_Store
+*.snap.new
+/.claude
+/examples/*.dat
+/examples/.test-*.json
+/dist

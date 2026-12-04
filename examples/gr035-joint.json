@@ -1,0 +1,83 @@
+{
+ "spacecraft": "mex",
+ "doppio": {
+  "spacecraft": [
+   {
+    "name": "mex",
+    "mission": "mex"
+   }
+  ],
+  "stations": {
+   "override": [
+    {
+     "name": "DSS63",
+     "position": [
+      4849092.428,
+      -360180.1637,
+      4115109.365
+     ],
+     "velocity": [
+      -2.779045301290339e-10,
+      6.147489035921616e-10,
+      4.255710193424088e-10
+     ],
+     "epoch": "2013-12-29"
+    }
+   ]
+  }
+ },
+ "span_utc": [
+  "2013-12-28T17:40:00",
+  "2013-12-29T12:00:00"
+ ],
+ "epoch_tdb": "2013-12-29T03:36:00",
+ "arc_s": 12960.0,
+ "dynamics": "mars20",
+ "cr_am_m2_kg": 0.035,
+ "prior_sigma": {
+  "offset_hz": 0.005,
+  "srp_scale": 0.3,
+  "position_m": 2000.0,
+  "velocity_m_s": 0.2
+ },
+ "uplink": {
+  "station": "DSS63",
+  "odf": "m00odf0l1a_odf_133630350_00.dat",
+  "dsn_station": 63,
+  "coherent_tx_utc": [
+   "2013-12-29T03:25:03",
+   "2013-12-29T07:01:50"
+  ]
+ },
+ "doppler": [
+  {
+   "format": "odf",
+   "file": "m00odf0l1a_odf_133630350_00.dat",
+   "station": "DSS63",
+   "dsn_station": 63,
+   "sigma_hz": 0.002763905714123969,
+   "clip_utc": [
+    "2013-12-28T00:00:00",
+    "2013-12-29T07:30:00"
+   ],
+   "fit_utc": [
+    "2013-12-28T00:00:00",
+    "2013-12-29T07:10:00"
+   ]
+  },
+  {
+   "format": "fdets",
+   "file": "../fixtures/gr035/Fdets.mex2013.12.28.Ht.flyby.r2i.txt",
+   "station": "HART15M",
+   "sigma_hz": 0.005,
+   "fit_utc": [
+    "2013-12-29T07:00:00",
+    "2013-12-29T07:10:00"
+   ],
+   "clip_utc": [
+    "2013-12-29T07:00:00",
+    "2013-12-29T07:30:00"
+   ]
+  }
+ ]
+}
