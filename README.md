@@ -244,11 +244,13 @@ asks for a fresh Earth-orientation file, unless `DOPPIO_OFFLINE=1`.
 * The first pass together with six minutes of the same carrier at Hartebeesthoek, PRIDE detections
   on a three-way link (`examples/gr035-joint.json`): the two stations come out 4.18 +- 0.31 mHz
   apart. doppio's own analysis of that experiment has Hartebeesthoek 4.1 mHz off.
-* The first pass with VLBI: the 52 positions of that session that fall inside it, read off Fig. 14
-  of Duev et al. (2016) as offsets on the sky from the ESOC orbit, each component with a constant
-  of its own (`examples/gr035-sky.json`). The direction the Doppler left at 0.70 of its a priori
+* The first pass with VLBI: the 26 positions of that session that fall inside it, read off Fig. 14
+  of Duev et al. (2016) and taken as offsets on the sky from the ESOC orbit, each component with a
+  constant of its own (`examples/gr035-sky.json`). The direction the Doppler left at 0.70 of its a priori
   comes down to 0.12 of it, 204 m, and the fit now stays 0.17 km from the ESOC orbit where the
-  Doppler alone went 2.1 km. Formal, and from points digitised off a figure. Without the
+  Doppler alone went 2.1 km. Formal, from points digitised off a figure, and on one assumption:
+  the figure gives displacements from the a priori position of the correlation, and that this was
+  the ESOC orbit of the job is not recorded. The fit follows the orbit it is told. Without the
   constants (`examples/gr035-sky-pinned.json`) it would be 0.02, and it is NOT A FIT, the
   declinations at 3.87 times their noise: the milliarcsecond those points have in common is not
   the orbit of the spacecraft about Mars.

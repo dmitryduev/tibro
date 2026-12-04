@@ -9,7 +9,7 @@ name = "tibro"
 readme = "python/README.md"
 requires-python = ">=3.9"
 license = "MIT"
-license-files = ["LICENSE", "REFERENCES.md"]
+license-files = ["LICENSE", "LICENSE-IERS-CONVENTIONS", "REFERENCES.md"]
 authors = [{ name = "Dmitry Duev" }]
 keywords = ["orbit determination", "Doppler", "VLBI", "spacecraft", "astrodynamics"]
 classifiers = [

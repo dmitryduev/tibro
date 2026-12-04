@@ -644,8 +644,11 @@ of Mars Express are Fig. 14 of Duev et al. (2016): displacements from the a prio
 right ascension and in declination. They are at hand as points read off that figure, to 0.03 mas
 and two minutes, in doppio's repository (`fixtures/gr035/README.md`). The job carries all of them
 and fits the 26 of each component that were received during the pass, as offsets from its own a
-priori, the ESOC orbit (the a priori of the correlation may have had Mars from another ephemeris:
-that is part of what the constant is for), weighted with their scatter over the day (0.15 and
+priori, the ESOC orbit. That is an assumption: the figure gives displacements from the a priori
+position of the correlation, and doppio's note on these offsets finds no record of which ESOC
+delivery, or which ephemeris of Mars, that was. Another ephemeris moves all points alike, which is
+part of what the constant is for; another orbit does not, and the fit would follow it. They are
+weighted with their scatter over the day (0.15 and
 0.34 mas), each component with one constant under an a priori of 2 mas. The ellipse is taken at
 mid-arc, where the appendix has its table.
 
@@ -674,7 +677,9 @@ down to 0.12 of it, 204 m, and the estimate stays 171 m from the ESOC orbit at t
 Doppler alone moved it 2.1 km. The two constants come out at -0.62 +- 0.17 and -0.96 +- 0.13 mas.
 So with a constant per component it is the change of the offset along the pass that carries the
 information, about the turn of the orbit around the line of sight, which is the one thing a
-Doppler pass does not see. All of it formal, from digitised points, weighted as if white.
+Doppler pass does not see. All of it formal, from digitised points, weighted as if white. And
+staying near the ESOC orbit speaks for that orbit only if the offsets were in fact measured from
+it.
 
 The same without the constants (their a priori pinned to a millionth of a mas):
 
@@ -1073,9 +1078,10 @@ Express, as EPSC2026-166 says of it, very probably with this pass among it), a f
 abstract reports orbit determination and the GM of Phobos for this fly-by, from closed-loop and
 PRIDE open-loop Doppler, with Tudat), or a statement about accuracy (the formal sigmas assume
 white noise at 1 s; the 60-s means scatter by 0.71 mHz where white noise would leave 0.34). Not
-attempted: the fly-by itself, the GM of Phobos, the other stations, a joint fit with the real VLBI
-positions of that session (their scatter and offset are as large as the difference between the two
-orbits, so they could not decide between them).
+attempted: the fly-by itself, the GM of Phobos, the passes of the other stations. (Six minutes of
+Hartebeesthoek and the VLBI positions of that session are fitted with this pass in Fitting
+measured data, above; whether those positions decide between the two orbits depends on which
+orbit they were measured from, and that is not recorded.)
 
 Unit tests of `mars` (no data needed): the frame against a rotation from SPICE, the field at degree
 2 and 20 against accelerations from an independent recursion in Python.

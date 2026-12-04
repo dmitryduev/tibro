@@ -318,6 +318,9 @@ pub(crate) fn clip(hours: &[f64], res: &[f64], width: f64) -> Vec<usize> {
     for i in (0..res.len()).filter(|&i| (res[i] - centre).abs() <= width) {
         bins.entry((hours[i] * 30.0).floor() as i64).or_default().push(i);
     }
+    if bins.is_empty() {
+        return Vec::new();
+    }
     if median(&bins.values().map(|members| members.len() as f64).collect::<Vec<_>>()) < 8.0 {
         let mut used: Vec<usize> = bins.into_values().flatten().collect();
         used.sort_unstable();
@@ -617,6 +620,17 @@ pub fn solve(job: &Job) -> Result<Fitted> {
     };
     let apriori = ctx.target(&job.spacecraft)?;
     let worldline = orbit(&job.spacecraft).context("spacecraft")?;
+    // doppio keeps one orbit per NAIF id: of two spacecraft with one id, the last listed is the
+    // orbit of both names, the a priori included
+    let start = worldline.state(epoch)?;
+    for other in ctx.config().spacecraft.iter().filter(|s| !s.name.eq_ignore_ascii_case(&job.spacecraft)) {
+        ensure!(
+            !orbit(&other.name)?.state(epoch).is_ok_and(|s| s == start),
+            "doppio: spacecraft {:?} is the same orbit as {:?}: two spacecraft with one NAIF id share their kernels, and the last one listed is the orbit of both. Give the other orbit as a Horizons table or an OEM file",
+            other.name,
+            job.spacecraft
+        );
+    }
 
     // the uplink, if there is Doppler
     let history = |u: &Uplink| -> Result<Ramp> {
